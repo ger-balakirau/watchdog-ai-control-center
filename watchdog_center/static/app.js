@@ -101,6 +101,80 @@ function render() {
   write("empty", state.chats.length ? "Чаты по фильтрам не найдены" : "Видимых чатов пока нет");
 }
 
+function gib(value) {
+  if (value == null) return "—";
+  return `${(value / 2 ** 30).toLocaleString("ru-RU", {maximumFractionDigits: 1})} ГиБ`;
+}
+
+function memoryText(memory) {
+  return memory ? `${gib(memory.total_bytes - memory.available_bytes)} из ${gib(memory.total_bytes)}` : "—";
+}
+
+function resourceMetric(label, value, note) {
+  const metric = node("div", null, "metric");
+  metric.append(node("span", label), node("strong", value));
+  if (note) metric.append(node("small", note));
+  return metric;
+}
+
+function resourceTable(columns, rows, label) {
+  const shell = node("div", null, "scroll");
+  shell.tabIndex = 0;
+  shell.setAttribute("aria-label", label);
+  const table = node("table");
+  const header = table.createTHead().insertRow();
+  for (const column of columns) {
+    const cell = node("th", column);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    for (const value of values) row.append(node("td", value ?? "—"));
+  }
+  shell.append(table);
+  return shell;
+}
+
+function renderInfrastructure() {
+  const resources = $("host-resources");
+  const inventory = $("git-inventory");
+  resources.replaceChildren();
+  inventory.replaceChildren();
+  for (const host of state.hosts || []) {
+    const article = node("article", null, "host-card");
+    article.append(node("h3", host.host_id), node("p", `Измерено ${when(host.observed_at)}${host.stale ? " · устарело" : ""}`,
+      host.stale ? "warn" : "muted"));
+    const metrics = node("div", null, "metrics");
+    const percent = value => value == null ? "—" : `${value.toLocaleString("ru-RU")}%`;
+    metrics.append(resourceMetric("CPU", percent(host.cpu?.busy_percent), host.cpu && `Ожидание ввода-вывода ${percent(host.cpu.io_wait_percent)}`),
+      resourceMetric("RAM", memoryText(host.memory.ram)), resourceMetric("Swap", memoryText(host.memory.swap)),
+      resourceMetric("Load average", host.load?.map(value => value.toLocaleString("ru-RU", {maximumFractionDigits: 2})).join(" / ") || "—", "1, 5 и 15 минут"),
+      resourceMetric("Давление CPU / памяти / I/O", ["cpu", "memory", "io"].map(key => percent(host.pressure_avg10[key])).join(" / "), "PSI за 10 секунд"));
+    article.append(metrics);
+    if (host.disks.length) article.append(resourceTable(["Диск", "Занято", "Доступно", "Всего", "Свободные inode"],
+      host.disks.map(({name, usage}) => [name, usage ? gib(usage.used_bytes) : "Недоступен", gib(usage?.available_bytes),
+        gib(usage?.total_bytes), usage?.available_inodes == null ? null : number.format(usage.available_inodes)]), "Диски"));
+    resources.append(article);
+
+    for (const repository of host.repositories) {
+      const card = node("article", null, "host-card");
+      card.append(node("h3", repository.name), node("p", `${host.host_id}${host.stale ? " · снимок устарел" : ""}`, host.stale ? "warn" : "muted"));
+      if (repository.worktrees?.length) {
+        const rows = repository.worktrees.map(tree => [tree.path, tree.branch || (tree.detached ? "Detached HEAD" : "—"),
+          tree.head?.slice(0, 12), [tree.locked && "Заблокирован", tree.prunable && "Prunable", tree.bare && "Bare"].filter(Boolean).join(" · ") || "—"]);
+        card.append(resourceTable(["Рабочая копия", "Ветка", "Коммит", "Статус"], rows, "Рабочие копии Git"));
+      } else {
+        card.append(node("p", repository.worktrees ? "Рабочих копий нет" : "Репозиторий недоступен", "muted"));
+      }
+      inventory.append(card);
+    }
+  }
+  if (!resources.childElementCount) resources.append(node("p", "Нет измерений хоста", "muted"));
+  if (!inventory.childElementCount) inventory.append(node("p", "Нет снимков репозиториев", "muted"));
+}
+
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
@@ -109,6 +183,7 @@ async function refresh() {
     if (!response.ok) throw new Error("snapshot unavailable");
     state = await response.json();
     render();
+    renderInfrastructure();
     write("status", `Панель обновлена ${when(Date.now() / 1000)}`);
   } catch {
     write("status", state ? "Не удалось обновить панель. Показан предыдущий снимок." : "Снимок недоступен");

@@ -22,6 +22,14 @@ python3 -m watchdog_center serve
 
 Панель каждые 10 секунд читает общую локальную SQLite. В реестре работают фильтры по хосту, проекту, источнику, названию и UUID. Нажатие на чат открывает до 200 последних наблюдений и график накопительных токенов. Для суммы выберите один источник, если подключено несколько.
 
+На Linux и WSL можно добавить ресурсы хоста и рабочие копии Git. Идентификатор хоста должен совпадать с `--host-id` коллектора чатов. Параметры `--disk` и `--git` можно указывать несколько раз.
+
+```bash
+python3 -m watchdog_center sample-host --host-id workstation --disk workspace=. --git center=. --interval 30
+```
+
+Панель показывает CPU и I/O wait, RAM, swap, load average, PSI, свободное место и inode. Список worktree включает ветку, коммит и флаги Git.
+
 ```bash
 python3 -m watchdog_center status
 python3 -m watchdog_center history --source-id local --chat-id 00000000-0000-0000-0000-000000000001

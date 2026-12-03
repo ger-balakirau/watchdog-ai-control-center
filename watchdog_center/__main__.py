@@ -10,8 +10,9 @@ from contextlib import closing
 from pathlib import Path
 from uuid import UUID
 
+from .host import sample_host
 from .legacy import LegacyWatchdog, SourceError
-from .store import current_status, open_store, record_poll, session_history
+from .store import current_status, open_store, record_host, record_poll, session_history
 from .web import serve
 
 
@@ -20,6 +21,13 @@ def nonnegative_seconds(value):
     if not math.isfinite(seconds) or seconds < 0:
         raise argparse.ArgumentTypeError("expected a finite nonnegative number of seconds")
     return seconds
+
+
+def named_path(value):
+    name, separator, path = value.partition("=")
+    if not separator or not name.strip() or not path.strip():
+        raise argparse.ArgumentTypeError("expected LABEL=PATH")
+    return name.strip(), Path(path).expanduser().resolve()
 
 
 def collect(db, args, source):
@@ -35,6 +43,16 @@ def collect(db, args, source):
     return 0
 
 
+def collect_host(db, args):
+    observed_at = time.time()
+    sample = sample_host(args.disk, args.git)
+    record_host(db, args.host_id, observed_at, sample)
+    print(json.dumps({"host_id": args.host_id, "observed_at": observed_at,
+                      "cpu_available": sample["cpu"] is not None, "disks": len(sample["disks"]),
+                      "repositories": len(sample["repositories"])}), flush=True)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=Path("watchdog.sqlite3"))
@@ -46,6 +64,11 @@ def main(argv=None):
     ingest.add_argument("--operator-key-file", type=Path)
     ingest.add_argument("--include-titles", action="store_true", help="store chat titles in the local database")
     ingest.add_argument("--interval", type=nonnegative_seconds, default=0)
+    host = commands.add_parser("sample-host", help="read local Linux resources and configured Git worktrees")
+    host.add_argument("--host-id", required=True)
+    host.add_argument("--disk", action="append", type=named_path, default=[])
+    host.add_argument("--git", action="append", type=named_path, default=[])
+    host.add_argument("--interval", type=nonnegative_seconds, default=0)
     status = commands.add_parser("status", help="show source freshness and last visible chat observations")
     status.add_argument("--stale-after", type=nonnegative_seconds, default=120)
     history = commands.add_parser("history", help="show stored observations for a chat")
@@ -55,8 +78,12 @@ def main(argv=None):
     web.add_argument("--port", type=int, default=8770)
     web.add_argument("--stale-after", type=nonnegative_seconds, default=120)
     args = parser.parse_args(argv)
-    if args.command == "collect" and 0 < args.interval < 5:
+    if args.command in {"collect", "sample-host"} and 0 < args.interval < 5:
         parser.error("--interval must be 0 (one poll) or at least 5 seconds")
+    if args.command == "sample-host" and not sys.platform.startswith("linux"):
+        parser.error("sample-host requires Linux or WSL")
+    if args.command == "sample-host" and any(len(dict(items)) != len(items) for items in (args.disk, args.git)):
+        parser.error("disk names and repository names must each be unique")
     if args.command == "serve" and not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
 
@@ -78,7 +105,7 @@ def main(argv=None):
                 print(json.dumps(session_history(db, args.source_id, str(args.chat_id)), indent=2))
                 return 0
             while True:
-                result = collect(db, args, source)
+                result = collect_host(db, args) if args.command == "sample-host" else collect(db, args, source)
                 if not args.interval:
                     return result
                 time.sleep(args.interval)

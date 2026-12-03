@@ -70,14 +70,21 @@ dialog { color: var(--text); width: min(44rem, calc(100% - 1.5rem)); max-height:
 dialog::backdrop { background: #070b149c; }
 canvas { width: 100%; height: 180px; margin: .6rem 0; }
 .history-scroll { max-height: 38vh; margin-top: .5rem; }
+.host-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+.host-rows h3 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+.host-card { padding: .8rem; background: var(--page); border-radius: .45rem; }
+.host-card .metrics { margin: .65rem 0; }
+.host-card .metric { padding: .55rem .65rem; }
+.host-card .metric strong { font-size: 1.05rem; }
+.host-card table td:first-child { overflow-wrap: anywhere; }
 @media (max-width: 780px) {
   body { grid-template-columns: minmax(0, 1fr); }
   .sidebar { height: auto; z-index: 2; flex-direction: row; align-items: center; flex-wrap: wrap; gap: .6rem; padding: .6rem .8rem; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { margin-right: auto; }
   .brand strong { font-size: 1rem; }
   .brand span { font-size: .78rem; }
-  nav { display: flex; }
+  nav { display: flex; flex-wrap: wrap; }
   .sidebar > button { margin-top: 0; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #overview, #sessions { scroll-margin-top: 7rem; }
+  #overview, #sessions, #infrastructure, #worktrees { scroll-margin-top: 10rem; }
 }

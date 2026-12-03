@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS session_catalog (
     visible INTEGER NOT NULL CHECK (visible IN (0, 1)),
     PRIMARY KEY (source_id, chat_id)
 );
+CREATE TABLE IF NOT EXISTS host_status (
+    host_id TEXT PRIMARY KEY,
+    observed_at REAL NOT NULL,
+    payload TEXT NOT NULL
+);
 """
 
 
@@ -97,7 +102,18 @@ def current_status(db, now, stale_after):
     chats = [{"source_id": row["source_id"], **json.loads(row["payload"])} for row in db.execute("""
         SELECT c.source_id,e.payload FROM session_catalog c JOIN session_events e ON e.id=c.event_id
         WHERE c.visible=1 ORDER BY c.source_id,c.chat_id""")]
-    return {"sources": sources, "chats": chats}
+    hosts = [{"host_id": row["host_id"], "observed_at": row["observed_at"],
+              "stale": now - row["observed_at"] > stale_after, **json.loads(row["payload"])}
+             for row in db.execute("SELECT * FROM host_status ORDER BY host_id")]
+    return {"sources": sources, "chats": chats, "hosts": hosts}
+
+
+def record_host(db, host_id, observed_at, payload):
+    with db:
+        db.execute("""INSERT INTO host_status VALUES (?,?,?) ON CONFLICT(host_id) DO UPDATE
+                      SET observed_at=excluded.observed_at,payload=excluded.payload
+                      WHERE excluded.observed_at>host_status.observed_at""",
+                   (host_id, observed_at, json.dumps(payload, allow_nan=False)))
 
 
 def session_history(db, source_id, chat_id, *, limit=-1):

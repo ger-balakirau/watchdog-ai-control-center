@@ -14,6 +14,8 @@
     <nav aria-label="Разделы">
       <a href="#overview">Обзор</a>
       <a href="#sessions">Чаты и сессии</a>
+      <a href="#infrastructure">Инфраструктура</a>
+      <a href="#worktrees">Git и Worktrees</a>
     </nav>
     <button id="theme" class="secondary" type="button">Сменить тему</button>
   </aside>
@@ -50,6 +52,14 @@
           <tbody id="session-rows"></tbody>
         </table>
       </div>
+    </section>
+    <section class="panel" id="infrastructure" aria-labelledby="infrastructure-title">
+      <h2 id="infrastructure-title">Инфраструктура</h2>
+      <div id="host-resources" class="host-rows"></div>
+    </section>
+    <section class="panel" id="worktrees" aria-labelledby="worktrees-title">
+      <h2 id="worktrees-title">Git и Worktrees</h2>
+      <div id="git-inventory" class="host-rows"></div>
     </section>
   </main>
   <dialog id="history" aria-labelledby="history-title">
