@@ -53,7 +53,7 @@ def epoch(value):
     return value
 
 
-def normalize_catalog(catalog):
+def normalize_catalog(catalog, *, include_titles=False):
     catalog = as_dict(catalog)
     if catalog.get("enabled") is False:
         raise SourceError("catalog_disabled")
@@ -86,15 +86,18 @@ def normalize_catalog(catalog):
             "usage_observed_at": epoch(usage.get("updated")),
             "usage_status": "missing" if total is None else "partial" if missing or remaining or gaps else "available",
         }
+        if include_titles and isinstance(row.get("title"), str):
+            chats[key]["title"] = row["title"].strip()[:300] or None
     return chats
 
 
 class LegacyWatchdog:
-    def __init__(self, origin, *, operator_key=None):
+    def __init__(self, origin, *, operator_key=None, include_titles=False):
         self.origin = loopback_origin(origin)
         if operator_key is not None and not TOKEN_HEADER.fullmatch(operator_key):
             raise SourceError("invalid_operator_key")
         self.operator_key = operator_key
+        self.include_titles = include_titles
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
     def get(self, path, *, operator=False):
@@ -121,7 +124,7 @@ class LegacyWatchdog:
     def catalog(self):
         status = self.get("/api/status")
         if "ordinary_chats" in status:
-            return normalize_catalog(status["ordinary_chats"])
+            return normalize_catalog(status["ordinary_chats"], include_titles=self.include_titles)
         if not self.operator_key:
             raise SourceError("owner_catalog_requires_key")
-        return normalize_catalog(self.get("/api/team/ordinary-chats", operator=True))
+        return normalize_catalog(self.get("/api/team/ordinary-chats", operator=True), include_titles=self.include_titles)

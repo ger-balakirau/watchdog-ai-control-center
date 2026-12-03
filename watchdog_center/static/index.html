@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watchdog Control Center</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#overview">К содержанию</a>
+  <aside class="sidebar">
+    <div class="brand"><strong>Watchdog</strong><span>Control Center</span></div>
+    <nav aria-label="Разделы">
+      <a href="#overview">Обзор</a>
+      <a href="#sessions">Чаты и сессии</a>
+    </nav>
+    <button id="theme" class="secondary" type="button">Сменить тему</button>
+  </aside>
+  <main>
+    <header class="top" id="overview">
+      <h1>Обзор</h1>
+      <div class="top-actions">
+        <p id="status" role="status">Загрузка снимка</p>
+        <button id="refresh" class="secondary" type="button">Обновить</button>
+      </div>
+    </header>
+    <div class="metrics" aria-label="Сводка">
+      <div class="metric"><span>Источники доступны</span><strong id="metric-sources">—</strong><small id="metric-sources-note"></small></div>
+      <div class="metric"><span>Чаты по фильтрам</span><strong id="metric-chats">—</strong><small id="metric-chats-note"></small></div>
+      <div class="metric"><span>Токены видимых чатов</span><strong id="metric-tokens">—</strong><small id="metric-tokens-note"></small></div>
+      <div class="metric"><span>Последний успешный сбор</span><strong id="metric-updated">—</strong></div>
+    </div>
+    <section class="panel" aria-labelledby="sources-title">
+      <h2 id="sources-title">Источники</h2>
+      <ul class="sources" id="source-rows"></ul>
+    </section>
+    <section class="panel sessions" id="sessions" aria-labelledby="sessions-title">
+      <h2 id="sessions-title">Чаты и сессии</h2>
+      <form class="filters" id="filters" role="search">
+        <label>Чат<input id="query" type="search" placeholder="Название или UUID" autocomplete="off"></label>
+        <label>Хост<select id="host"><option value="">Все хосты</option></select></label>
+        <label>Проект<select id="project"><option value="">Все проекты</option></select></label>
+        <label>Источник<select id="source"><option value="">Все источники</option></select></label>
+      </form>
+      <p class="muted" id="empty" hidden></p>
+      <div class="scroll" id="session-table" tabindex="0" aria-label="Таблица чатов">
+        <table>
+          <thead><tr><th scope="col">Чат</th><th scope="col">Потребление за сессию</th><th scope="col">Источник</th><th scope="col">Активность</th></tr></thead>
+          <tbody id="session-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <dialog id="history" aria-labelledby="history-title">
+    <header class="top">
+      <div><h2 id="history-title">История чата</h2><p class="muted mono" id="history-id"></p></div>
+      <form method="dialog"><button class="secondary">Закрыть</button></form>
+    </header>
+    <p id="history-status" role="status" class="muted"></p>
+    <canvas id="history-chart" height="180" role="img" aria-label="Накопительное потребление токенов по наблюдениям" hidden></canvas>
+    <div class="scroll history-scroll" id="history-table" tabindex="0" aria-label="Снимки потребления" hidden>
+      <table><thead><tr><th scope="col">Время снимка</th><th scope="col">Токены</th><th scope="col">Покрытие</th></tr></thead><tbody id="history-rows"></tbody></table>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -48,6 +48,12 @@ def open_store(path):
         raise
 
 
+def open_reader(path):
+    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+    db.row_factory = sqlite3.Row
+    return db
+
+
 def record_poll(db, source_id, host_id, project_id, observed_at, chats=None, error=None):
     if (chats is None) == (error is None):
         raise ValueError("a poll needs a catalog or an error")
@@ -94,8 +100,8 @@ def current_status(db, now, stale_after):
     return {"sources": sources, "chats": chats}
 
 
-def session_history(db, source_id, chat_id):
+def session_history(db, source_id, chat_id, *, limit=-1):
+    rows = db.execute("""SELECT id,observed_at,payload FROM session_events WHERE source_id=? AND chat_id=?
+                         ORDER BY observed_at DESC,id DESC LIMIT ?""", (source_id, chat_id, limit)).fetchall()
     return [{"event_id": row["id"], "observed_at": row["observed_at"], **json.loads(row["payload"])}
-            for row in db.execute("""SELECT id,observed_at,payload FROM session_events
-                                      WHERE source_id=? AND chat_id=? ORDER BY observed_at,id""",
-                                  (source_id, chat_id))]
+            for row in reversed(rows)]

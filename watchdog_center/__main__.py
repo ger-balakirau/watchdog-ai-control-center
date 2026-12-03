@@ -12,6 +12,7 @@ from uuid import UUID
 
 from .legacy import LegacyWatchdog, SourceError
 from .store import current_status, open_store, record_poll, session_history
+from .web import serve
 
 
 def nonnegative_seconds(value):
@@ -43,20 +44,29 @@ def main(argv=None):
     for key in ("source-id", "host-id", "project-id"):
         ingest.add_argument(f"--{key}", required=True)
     ingest.add_argument("--operator-key-file", type=Path)
+    ingest.add_argument("--include-titles", action="store_true", help="store chat titles in the local database")
     ingest.add_argument("--interval", type=nonnegative_seconds, default=0)
     status = commands.add_parser("status", help="show source freshness and last visible chat observations")
     status.add_argument("--stale-after", type=nonnegative_seconds, default=120)
     history = commands.add_parser("history", help="show stored observations for a chat")
     history.add_argument("--source-id", required=True)
     history.add_argument("--chat-id", type=UUID, required=True)
+    web = commands.add_parser("serve", help="serve the local read-only Control Center")
+    web.add_argument("--port", type=int, default=8770)
+    web.add_argument("--stale-after", type=nonnegative_seconds, default=120)
     args = parser.parse_args(argv)
     if args.command == "collect" and 0 < args.interval < 5:
         parser.error("--interval must be 0 (one poll) or at least 5 seconds")
+    if args.command == "serve" and not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
 
     try:
         if args.command == "collect":
             key = args.operator_key_file.read_text(encoding="utf-8").strip() if args.operator_key_file else None
-            source = LegacyWatchdog(args.origin, operator_key=key)
+            source = LegacyWatchdog(args.origin, operator_key=key, include_titles=args.include_titles)
+        if args.command == "serve":
+            serve(args.db, args.port, args.stale_after)
+            return 0
         with closing(open_store(args.db)) as db:
             if args.command == "status":
                 with db:
